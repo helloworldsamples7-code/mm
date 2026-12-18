@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unsent — A Vault for Unsaid Letters</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, Playfair Display & Lora -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&family=Playfair+Display:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Playfair Display', 'Georgia', 'serif'],
+            serif: ['Lora', 'Georgia', 'serif']
+          },
+          colors: {
+            paper: {
+              light: '#F7F3EB',
+              card: '#FFFDF8',
+              line: '#E5DCCB',
+              ink: '#2C2620',
+              muted: '#7A6F62',
+              dark: '#181512',
+              darkCard: '#221E1A',
+              darkLine: '#38312A',
+              darkInk: '#EDE6DA',
+              darkMuted: '#A19586'
+            },
+            accent: {
+              clay: '#9E5A47',
+              clayHover: '#874B3A',
+              sage: '#4F6D5C',
+              amber: '#9A6B2F',
+              world: '#4F46E5'
+            }
+          },
+          boxShadow: {
+            paper: '0 10px 30px -12px rgba(44, 38, 32, 0.10), 0 2px 6px -1px rgba(44, 38, 32, 0.05)',
+            'paper-dark': '0 12px 32px -12px rgba(0, 0, 0, 0.55)',
+            envelope: '0 6px 18px -6px rgba(44, 38, 32, 0.08)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle analog paper grain background */
+    body {
+      background-image:
+        radial-gradient(rgba(122, 111, 98, 0.06) 1px, transparent 0),
+        radial-gradient(rgba(122, 111, 98, 0.04) 1px, transparent 0);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+    }
+    html.dark body {
+      background-image:
+        radial-gradient(rgba(237, 230, 218, 0.03) 1px, transparent 0),
+        radial-gradient(rgba(237, 230, 218, 0.02) 1px, transparent 0);
+    }
+
+    /* Folded stationery subtle crease */
+    .letter-crease {
+      position: relative;
+    }
+    .letter-crease::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(122, 111, 98, 0.12), transparent);
+      pointer-events: none;
+    }
+
+    /* Smooth view transition */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.28s ease-out forwards;
+    }
+
+    /* Subtle scrollbar styling */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(122, 111, 98, 0.25); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(122, 111, 98, 0.4); }
+  </style>
+</head>
+<body class="min-h-screen bg-paper-light dark:bg-paper-dark text-paper-ink dark:text-paper-darkInk font-sans transition-colors duration-300 antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg border backdrop-blur-md bg-paper-ink text-paper-light border-paper-ink/20 dark:bg-paper-darkCard dark:text-paper-darkInk dark:border-paper-darkLine"></div>
+  </div>
+
+  <!-- Custom Delete Confirmation Modal -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-up text-center">
+      <div class="w-11 h-11 mx-auto mb-3.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </div>
+      <h3 class="font-display text-xl font-medium mb-1.5">Delete this letter?</h3>
+      <p class="text-xs text-paper-muted dark:text-paper-darkMuted leading-relaxed mb-6">
+        Once removed from your vault, this copy can't be brought back.
+      </p>
+      <div class="flex justify-center gap-3">
+        <button id="delete-cancel" class="px-4 py-2 text-sm rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition">Cancel</button>
+        <button id="delete-confirm" class="px-5 py-2 text-sm font-medium rounded-xl bg-red-600 hover:bg-red-700 text-white shadow-sm transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send Letter Modal -->
+  <div id="send-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-2xl max-w-md w-full p-6 shadow-2xl animate-fade-up">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <h3 class="font-display text-2xl font-medium">Send this letter</h3>
+          <p class="text-xs text-paper-muted dark:text-paper-darkMuted mt-1">
+            To <span id="send-modal-recipient" class="font-medium text-paper-ink dark:text-paper-darkInk"></span> — a copy stays saved in your vault.
+          </p>
+        </div>
+        <button id="send-modal-close" class="p-1.5 rounded-lg text-paper-muted hover:text-paper-ink dark:hover:text-paper-darkInk hover:bg-black/5 dark:hover:bg-white/5 transition" aria-label="Close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-2.5">
+        <button id="send-action-copy" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition text-left">
+          <span class="w-9 h-9 rounded-lg bg-accent-clay/10 text-accent-clay flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          </span>
+          <div>
+            <div class="text-sm font-medium">Copy to clipboard</div>
+            <div class="text-xs text-paper-muted dark:text-paper-darkMuted">Paste it anywhere you'd like to send it</div>
+          </div>
+        </button>
+
+        <button id="send-action-email" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition text-left">
+          <span class="w-9 h-9 rounded-lg bg-accent-sage/15 text-accent-sage flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+          </span>
+          <div>
+            <div class="text-sm font-medium">Send via Email</div>
+            <div class="text-xs text-paper-muted dark:text-paper-darkMuted">Opens your default mail app (mailto:)</div>
+          </div>
+        </button>
+
+        <button id="send-action-whatsapp" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition text-left">
+          <span class="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          </span>
+          <div>
+            <div class="text-sm font-medium">Share via WhatsApp</div>
+            <div class="text-xs text-paper-muted dark:text-paper-darkMuted">Opens WhatsApp with your letter pre-filled</div>
+          </div>
+        </button>
+
+        <button id="send-action-native" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition text-left">
+          <span class="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+          </span>
+          <div>
+            <div class="text-sm font-medium">Share via device…</div>
+            <div class="text-xs text-paper-muted dark:text-paper-darkMuted">Uses your native share sheet</div>
+          </div>
+        </button>
+      </div>
+
+      <button id="send-action-mark-only" class="w-full mt-3 py-2 text-xs uppercase tracking-wider text-paper-muted dark:text-paper-darkMuted hover:text-accent-clay transition">
+        Just mark as sent in my vault
+      </button>
+
+      <div class="mt-4 pt-4 border-t border-paper-line/70 dark:border-paper-darkLine/70">
+        <button id="send-action-world" class="w-full flex items-center justify-between px-4 py-3.5 rounded-xl border border-indigo-500/30 bg-indigo-500/5 hover:bg-indigo-500/10 hover:border-indigo-500/60 transition text-left">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </span>
+            <div>
+              <div class="text-sm font-medium text-indigo-700 dark:text-indigo-300">Send to the whole world</div>
+              <div class="text-xs text-paper-muted dark:text-paper-darkMuted">Release anonymously to the shared World feed</div>
+            </div>
+          </div>
+          <svg class="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Two-Step "Send to the Whole World" Confirmation Modal -->
+  <div id="world-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+    <div class="bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-up text-center">
+      <!-- Step 1 -->
+      <div id="world-step-1">
+        <div class="w-11 h-11 mx-auto mb-4 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h3 class="font-display text-2xl font-medium mb-2">R u sure u want to do ts?</h3>
+        <p class="text-xs text-paper-muted dark:text-paper-darkMuted leading-relaxed mb-6">
+          This will share an anonymous copy of your letter on the World feed. Your private copy stays safely in your vault.
+        </p>
+        <div class="flex justify-center gap-3">
+          <button id="world-step1-cancel" class="px-4 py-2 text-sm rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition">Cancel</button>
+          <button id="world-step1-yes" class="px-5 py-2 text-sm font-medium rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">Yes, I'm sure</button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div id="world-step-2" class="hidden">
+        <div class="w-11 h-11 mx-auto mb-4 rounded-full bg-accent-sage/15 text-accent-sage flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+        </div>
+        <h3 class="font-display text-2xl font-medium mb-2">Tbh, Im reallly proud of u for doing ts</h3>
+        <p class="text-xs text-paper-muted dark:text-paper-darkMuted leading-relaxed mb-6">
+          Letting it out takes courage. Your words are about to be released anonymously to the world.
+        </p>
+        <div class="flex justify-center gap-3">
+          <button id="world-step2-cancel" class="px-4 py-2 text-sm rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition">Cancel</button>
+          <button id="world-step2-release" class="px-5 py-2 text-sm font-medium rounded-xl bg-accent-sage hover:opacity-90 text-white shadow-sm transition">Release to the World</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+    <!-- Top Header / Navigation -->
+    <header class="sticky top-0 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-4 backdrop-blur-md bg-paper-light/85 dark:bg-paper-dark/85 border-b border-paper-line/70 dark:border-paper-darkLine/70">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <button id="nav-brand" class="flex items-center gap-2.5 group text-left">
+          <span class="w-9 h-9 rounded-xl bg-accent-clay/12 dark:bg-accent-clay/20 border border-accent-clay/25 flex items-center justify-center text-accent-clay group-hover:scale-105 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+          </span>
+          <div>
+            <span class="font-display text-xl font-semibold tracking-tight block leading-none">Unsent</span>
+            <span class="text-[10px] uppercase tracking-widest text-paper-muted dark:text-paper-darkMuted hidden sm:block mt-0.5">Analog Letter Vault</span>
+          </div>
+        </button>
+
+        <nav class="flex items-center gap-1.5 sm:gap-2">
+          <button id="nav-vault" class="px-3 sm:px-3.5 py-2 text-xs sm:text-sm rounded-xl font-medium transition">Vault</button>
+          <button id="nav-world" class="px-3 sm:px-3.5 py-2 text-xs sm:text-sm rounded-xl font-medium transition">World</button>
+          <button id="nav-write" class="px-3 sm:px-4 py-2 text-xs sm:text-sm rounded-xl font-medium bg-accent-clay hover:bg-accent-clayHover text-white shadow-sm transition inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">Write Letter</span>
+            <span class="sm:hidden">Write</span>
+          </button>
+          <button id="theme-toggle" class="p-2 rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition" title="Toggle light/dark mode" aria-label="Toggle theme">
+            <svg id="icon-moon" class="w-4 h-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+
+          <!-- Google Login / User Profile Menu -->
+          <div class="relative flex items-center pl-1 sm:pl-1.5 border-l border-paper-line/70 dark:border-paper-darkLine/70">
+            <!-- Signed-out Button -->
+            <button id="google-signin-btn" type="button" class="px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-paper-line dark:border-paper-darkLine bg-paper-card dark:bg-paper-darkCard hover:bg-black/[0.03] dark:hover:bg-white/[0.05] shadow-sm transition inline-flex items-center gap-2">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+                <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+                <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+              </svg>
+              <span class="hidden md:inline">Sign in with Google</span>
+              <span class="md:hidden">Sign in</span>
+            </button>
+
+            <!-- Signed-in Profile Trigger & Dropdown -->
+            <div id="user-menu-wrap" class="hidden relative">
+              <button id="user-menu-btn" type="button" class="flex items-center gap-2 p-1 pr-2 rounded-xl border border-paper-line dark:border-paper-darkLine bg-paper-card dark:bg-paper-darkCard hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition" aria-haspopup="true" aria-expanded="false">
+                <img id="user-avatar" src="https://placehold.co/64x64/9E5A47/FFFFFF?text=U" alt="User avatar" onerror="this.onerror=null;this.src='https://placehold.co/64x64/9E5A47/FFFFFF?text=U';" class="w-7 h-7 rounded-lg object-cover border border-paper-line/60 dark:border-paper-darkLine/60" />
+                <span id="user-display-name" class="hidden md:inline text-xs font-medium max-w-[110px] truncate">Account</span>
+                <svg class="w-3.5 h-3.5 text-paper-muted dark:text-paper-darkMuted hidden sm:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </button>
+
+              <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-56 rounded-2xl bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine shadow-xl p-2 z-50 animate-fade-up">
+                <div class="px-3 py-2 border-b border-paper-line/70 dark:border-paper-darkLine/70 mb-1">
+                  <div id="dropdown-user-name" class="text-sm font-medium truncate">Signed in</div>
+                  <div id="dropdown-user-email" class="text-[11px] text-paper-muted dark:text-paper-darkMuted truncate"></div>
+                </div>
+                <button id="signout-btn" type="button" class="w-full flex items-center gap-2 px-3 py-2 text-xs sm:text-sm rounded-xl text-red-700 dark:text-red-400 hover:bg-red-500/10 transition text-left">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                  <span>Sign out</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="pt-8 sm:pt-10">
+      <!-- VIEW 1: VAULT (HOME) -->
+      <section id="view-vault" class="animate-fade-up">
+        <!-- Core Motto Banner -->
+        <div class="text-center max-w-2xl mx-auto mb-9 sm:mb-11">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine text-[11px] text-paper-muted dark:text-paper-darkMuted mb-4 shadow-sm">
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            <span id="sync-text">Connecting vault…</span>
+          </div>
+          <p class="font-display italic text-xl sm:text-2xl leading-relaxed text-paper-ink/90 dark:text-paper-darkInk/90">
+            “Memories and emotions fade with time. The words you want to let out—but can't send just yet—shouldn't be lost among random files.”
+          </p>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 mb-7">
+          <div class="inline-flex flex-wrap p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-paper-line/70 dark:border-paper-darkLine/70 self-start">
+            <button data-filter="all" class="filter-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition">All</button>
+            <button data-filter="draft" class="filter-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition">Drafts</button>
+            <button data-filter="ready" class="filter-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition">Ready</button>
+            <button data-filter="sent" class="filter-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition">Sent</button>
+            <button data-filter="world" class="filter-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition">World</button>
+          </div>
+
+          <div class="relative w-full sm:w-64">
+            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-paper-muted dark:text-paper-darkMuted" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="search-input" type="text" placeholder="Search letters…" class="w-full pl-9 pr-3.5 py-2 text-sm rounded-xl bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine focus:outline-none focus:ring-2 focus:ring-accent-clay/30 focus:border-accent-clay transition" />
+          </div>
+        </div>
+
+        <!-- Envelopes Grid -->
+        <div id="letters-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+        <!-- Empty State -->
+        <div id="vault-empty" class="hidden text-center py-20 px-4 border border-dashed border-paper-line dark:border-paper-darkLine rounded-3xl bg-paper-card/50 dark:bg-paper-darkCard/40">
+          <div class="w-12 h-12 mx-auto mb-4 rounded-full bg-accent-clay/10 text-accent-clay flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          </div>
+          <h3 class="font-display text-xl mb-1.5">Your vault is quiet for now</h3>
+          <p class="text-sm text-paper-muted dark:text-paper-darkMuted max-w-sm mx-auto mb-5">
+            Write a letter you're not ready to send yet. It'll stay safe here until the timing feels right—or until you choose to let it go.
+          </p>
+          <button id="empty-write-btn" class="px-5 py-2.5 text-sm font-medium rounded-xl bg-accent-clay hover:bg-accent-clayHover text-white shadow-sm transition">
+            Write your first letter
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: WRITE / EDIT LETTER (Clean & Minimal — No Context/Mood/Tag Selectors) -->
+      <section id="view-write" class="hidden animate-fade-up max-w-3xl mx-auto">
+        <div class="flex items-center justify-between mb-6">
+          <button id="write-back-btn" class="inline-flex items-center gap-1.5 text-sm text-paper-muted dark:text-paper-darkMuted hover:text-paper-ink dark:hover:text-paper-darkInk transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            Back to Vault
+          </button>
+          <span id="write-mode-label" class="text-xs uppercase tracking-widest text-paper-muted dark:text-paper-darkMuted">New Letter</span>
+        </div>
+
+        <form id="letter-form" class="bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-3xl p-6 sm:p-10 shadow-paper dark:shadow-paper-dark">
+          <input type="hidden" id="letter-id" />
+
+          <!-- Recipient -->
+          <div class="mb-6">
+            <label for="input-recipient" class="block text-[11px] uppercase tracking-widest text-paper-muted dark:text-paper-darkMuted mb-2">To (Name or alias)</label>
+            <input id="input-recipient" type="text" required placeholder="e.g., Someone I met briefly, Maya, Future Me…" class="w-full font-display text-2xl sm:text-3xl bg-transparent border-b border-paper-line dark:border-paper-darkLine pb-2 focus:outline-none focus:border-accent-clay transition placeholder:text-paper-muted/40 dark:placeholder:text-paper-darkMuted/40" />
+          </div>
+
+          <!-- Optional Title / Subject -->
+          <div class="mb-7">
+            <label for="input-title" class="block text-[11px] uppercase tracking-widest text-paper-muted dark:text-paper-darkMuted mb-2">Title / Subject <span class="normal-case tracking-normal opacity-75">(optional)</span></label>
+            <input id="input-title" type="text" placeholder="e.g., What I didn't know how to say that evening" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-paper-light dark:bg-paper-dark border border-paper-line dark:border-paper-darkLine focus:outline-none focus:ring-2 focus:ring-accent-clay/30 focus:border-accent-clay transition" />
+          </div>
+
+          <!-- Distraction-free Letter Body -->
+          <div class="mb-7">
+            <div class="flex items-center justify-between mb-2">
+              <label for="input-body" class="block text-[11px] uppercase tracking-widest text-paper-muted dark:text-paper-darkMuted">Your letter</label>
+              <span id="word-count" class="text-[11px] text-paper-muted dark:text-paper-darkMuted">0 words</span>
+            </div>
+            <textarea id="input-body" required rows="12" placeholder="Write it exactly how it feels right now. No one else sees this unless you decide to send it…" class="w-full font-serif text-base sm:text-lg leading-[1.85] bg-transparent border border-paper-line/80 dark:border-paper-darkLine rounded-2xl p-4 sm:p-5 focus:outline-none focus:ring-2 focus:ring-accent-clay/25 focus:border-accent-clay transition resize-y placeholder:text-paper-muted/45 dark:placeholder:text-paper-darkMuted/45"></textarea>
+          </div>
+
+          <!-- Optional Revisit Note -->
+          <div class="mb-8">
+            <label for="input-revisit" class="block text-[11px] uppercase tracking-widest text-paper-muted dark:text-paper-darkMuted mb-2">Revisit Note <span class="normal-case tracking-normal opacity-75">(optional — why you're holding onto this)</span></label>
+            <input id="input-revisit" type="text" placeholder="e.g., Send once we actually know each other better" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-paper-light dark:bg-paper-dark border border-paper-line dark:border-paper-darkLine focus:outline-none focus:ring-2 focus:ring-accent-clay/30 focus:border-accent-clay transition" />
+          </div>
+
+          <!-- Actions: Save to Vault, Mark Ready, Cancel -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-paper-line/70 dark:border-paper-darkLine/70">
+            <button type="button" id="write-cancel-btn" class="px-4 py-2.5 text-sm rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition">
+              Cancel
+            </button>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="btn-mark-ready" class="px-4 py-2.5 text-sm font-medium rounded-xl border border-accent-sage/40 text-accent-sage bg-accent-sage/5 hover:bg-accent-sage/15 transition">
+                Mark Ready
+              </button>
+              <button type="submit" id="btn-save-vault" class="px-5 py-2.5 text-sm font-medium rounded-xl bg-accent-clay hover:bg-accent-clayHover text-white shadow-sm transition">
+                Save to Vault
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- VIEW 3: LETTER READER VIEW -->
+      <section id="view-read" class="hidden animate-fade-up max-w-3xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <button id="read-back-btn" class="inline-flex items-center gap-1.5 text-sm text-paper-muted dark:text-paper-darkMuted hover:text-paper-ink dark:hover:text-paper-darkInk transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            Back to Vault
+          </button>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="read-edit-btn" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition">Edit</button>
+            <button id="read-delete-btn" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-paper-line dark:border-paper-darkLine text-red-700 dark:text-red-400 hover:bg-red-500/10 transition">Delete</button>
+            <button id="read-world-btn" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-indigo-500/40 text-indigo-700 dark:text-indigo-300 bg-indigo-500/5 hover:bg-indigo-500/15 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>Send to the whole world</span>
+            </button>
+            <button id="read-send-btn" class="px-4 py-2 text-xs sm:text-sm font-medium rounded-xl bg-accent-clay hover:bg-accent-clayHover text-white shadow-sm transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+              <span>Send Letter</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Stationery Letter Card -->
+        <article class="letter-crease bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-3xl p-7 sm:p-12 shadow-paper dark:shadow-paper-dark relative overflow-hidden">
+          <div class="flex flex-wrap items-start justify-between gap-4 pb-6 mb-8 border-b border-paper-line/80 dark:border-paper-darkLine/80">
+            <div>
+              <div class="mb-3">
+                <span id="read-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] uppercase tracking-wider font-medium"></span>
+              </div>
+              <h2 class="font-display text-3xl sm:text-4xl font-medium">To <span id="read-recipient" class="italic"></span>,</h2>
+              <p id="read-title" class="font-serif italic text-paper-muted dark:text-paper-darkMuted mt-2 hidden"></p>
+            </div>
+            <div class="text-left sm:text-right text-xs text-paper-muted dark:text-paper-darkMuted space-y-1">
+              <div id="read-date"></div>
+              <div id="read-subdate" class="font-medium hidden"></div>
+            </div>
+          </div>
+
+          <div id="read-body" class="font-serif text-base sm:text-lg leading-[1.9] whitespace-pre-wrap text-paper-ink/95 dark:text-paper-darkInk/95 min-h-[180px]"></div>
+
+          <div id="read-revisit-wrap" class="hidden mt-10 pt-5 border-t border-paper-line/70 dark:border-paper-darkLine/70 flex items-center gap-2 text-xs text-paper-muted dark:text-paper-darkMuted">
+            <svg class="w-4 h-4 text-accent-clay shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Revisit note: <strong id="read-revisit" class="font-medium text-paper-ink dark:text-paper-darkInk"></strong></span>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW 4: SHARED "WORLD" FEED -->
+      <section id="view-world" class="hidden animate-fade-up">
+        <div class="text-center max-w-xl mx-auto mb-9">
+          <span class="text-xs uppercase tracking-widest text-indigo-600 dark:text-indigo-400 font-medium">Anonymous Community Feed</span>
+          <h2 class="font-display text-3xl sm:text-4xl mt-1.5 mb-2">Released to the World</h2>
+          <p class="text-sm text-paper-muted dark:text-paper-darkMuted leading-relaxed">
+            Letters people chose not to send directly—set free anonymously so they didn't have to carry them alone.
+          </p>
+        </div>
+
+        <div id="world-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+      </section>
+    </main>
+
+    <!-- Stationery-Inspired Footer -->
+    <footer class="mt-20 pt-10 pb-8 border-t border-paper-line/80 dark:border-paper-darkLine/80 text-paper-muted dark:text-paper-darkMuted">
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-8">
+        <!-- Brand & Concise Motto -->
+        <div class="max-w-sm space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-accent-clay/12 dark:bg-accent-clay/20 border border-accent-clay/25 flex items-center justify-center text-accent-clay">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </span>
+            <span class="font-display text-lg font-semibold tracking-tight text-paper-ink dark:text-paper-darkInk">Unsent</span>
+          </div>
+          <p class="font-serif italic text-xs sm:text-sm leading-relaxed text-paper-muted dark:text-paper-darkMuted">
+            “Memories fade, but the words you meant shouldn't be lost among files.”
+          </p>
+        </div>
+
+        <!-- Quick Navigation Links & Back to Top -->
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs sm:text-sm">
+          <button id="footer-nav-vault" type="button" class="hover:text-paper-ink dark:hover:text-paper-darkInk transition">Vault</button>
+          <button id="footer-nav-write" type="button" class="hover:text-paper-ink dark:hover:text-paper-darkInk transition">Write a Letter</button>
+          <button id="footer-nav-world" type="button" class="hover:text-paper-ink dark:hover:text-paper-darkInk transition">World Feed</button>
+          <button id="footer-back-top" type="button" class="inline-flex items-center gap-1 hover:text-accent-clay transition">
+            <span>Back to top</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+          </button>
+        </div>
+  <!-- Firebase Config -->
+  <script>
+    window.__firebase_config = {
+      apiKey: "AIzaSyCUakgdsnEEReoxqjU2X8MFYlHB8SJWeQo",
+      authDomain: "proj-27d7d.firebaseapp.com",
+      projectId: "proj-27d7d",
+      storageBucket: "proj-27d7d.firebasestorage.app",
+      messagingSenderId: "840332530841",
+      appId: "1:840332530841:web:9d57bd3977b837b14d9408",
+      measurementId: "G-PW5NW6T8MK"
+    };
+  </script>
+
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ----- Storage Keys for Local Fallback -----
+    const LS_LETTERS_KEY = 'unsent_vault_letters_v2';
+    const LS_WORLD_KEY = 'unsent_world_letters_v2';
+    const LS_THEME_KEY = 'unsent_theme';
+
+    // ----- Seeded Example World Letters -----
+    const SEEDED_WORLD_LETTERS = [
+      {
+        id: 'seed-1',
+        title: 'To the person who held the door on a rainy Tuesday',
+        body: "You didn't know it, but I was running on zero sleep and trying really hard not to cry in public. That tiny pause and quiet smile genuinely steadied my whole week. I hope someone is just as kind to you when you need it.",
+        releasedAt: new Date(Date.now() - 1000 * 60 * 60 * 18).toISOString()
+      },
+      {
+        id: 'seed-2',
+        title: 'Things I realized too late',
+        body: "We weren't close enough for me to call you when I moved away, and we're probably too far apart now for this to make sense. Still, whenever I hear that song from the café, I'm glad our timelines crossed for a little while.",
+        releasedAt: new Date(Date.now() - 1000 * 60 * 60 * 52).toISOString()
+      }
+    ];
+
+    // ----- App State -----
+    const state = {
+      letters: [],
+      worldLetters: [...SEEDED_WORLD_LETTERS],
+      filter: 'all',
+      search: '',
+      currentLetterId: null,
+      usingFirebase: false,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'unsent-vault-app',
+      db: null,
+      auth: null,
+      user: null,
+      unsubLetters: null,
+      unsubWorld: null
+    };
+
+    // ----- DOM Helpers -----
+    const el = (id) => document.getElementById(id);
+    const viewVault = el('view-vault');
+    const viewWrite = el('view-write');
+    const viewRead = el('view-read');
+    const viewWorld = el('view-world');
+
+    const lettersGrid = el('letters-grid');
+    const vaultEmpty = el('vault-empty');
+    const worldGrid = el('world-grid');
+    const searchInput = el('search-input');
+    const filterBtns = document.querySelectorAll('.filter-btn');
+
+    const letterForm = el('letter-form');
+    const inputId = el('letter-id');
+    const inputRecipient = el('input-recipient');
+    const inputTitle = el('input-title');
+    const inputBody = el('input-body');
+    const inputRevisit = el('input-revisit');
+    const wordCount = el('word-count');
+    const writeModeLabel = el('write-mode-label');
+
+    const readStatusBadge = el('read-status-badge');
+    const readRecipient = el('read-recipient');
+    const readTitle = el('read-title');
+    const readDate = el('read-date');
+    const readSubdate = el('read-subdate');
+    const readBody = el('read-body');
+    const readRevisitWrap = el('read-revisit-wrap');
+    const readRevisit = el('read-revisit');
+
+    const sendModal = el('send-modal');
+    const sendModalRecipient = el('send-modal-recipient');
+    const worldModal = el('world-modal');
+    const worldStep1 = el('world-step-1');
+    const worldStep2 = el('world-step-2');
+    const deleteModal = el('delete-modal');
+
+    const syncDot = el('sync-dot');
+    const syncText = el('sync-text');
+
+    const googleSignInBtn = el('google-signin-btn');
+    const userMenuWrap = el('user-menu-wrap');
+    const userMenuBtn = el('user-menu-btn');
+    const userDropdown = el('user-dropdown');
+    const userAvatar = el('user-avatar');
+    const userDisplayName = el('user-display-name');
+    const dropdownUserName = el('dropdown-user-name');
+    const dropdownUserEmail = el('dropdown-user-email');
+    const signOutBtn = el('signout-btn');
+
+    // ----- Utility Helpers -----
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return 'Just now';
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'default') {
+      const toast = el('toast');
+      const inner = el('toast-inner');
+      inner.textContent = msg;
+      inner.className = 'px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg border backdrop-blur-md transition-colors ';
+      if (type === 'success') {
+        inner.className += 'bg-accent-sage text-white border-accent-sage';
+      } else if (type === 'error') {
+        inner.className += 'bg-red-700 text-white border-red-800';
+      } else {
+        inner.className += 'bg-paper-ink text-paper-light border-paper-ink/20 dark:bg-paper-darkCard dark:text-paper-darkInk dark:border-paper-darkLine';
+      }
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }
+
+    function saveLocalFallback() {
+      try {
+        localStorage.setItem(LS_LETTERS_KEY, JSON.stringify(state.letters));
+        localStorage.setItem(LS_WORLD_KEY, JSON.stringify(state.worldLetters));
+      } catch (_) {
+        // Ignore storage quota or sandbox errors
+      }
+    }
+
+    function loadLocalFallback() {
+      try {
+        const rawLetters = localStorage.getItem(LS_LETTERS_KEY);
+        if (rawLetters) {
+          const parsed = JSON.parse(rawLetters);
+          if (Array.isArray(parsed)) state.letters = parsed;
+        }
+        const rawWorld = localStorage.getItem(LS_WORLD_KEY);
+        if (rawWorld) {
+          const parsed = JSON.parse(rawWorld);
+          if (Array.isArray(parsed) && parsed.length > 0) state.worldLetters = parsed;
+        }
+      } catch (_) {
+        // Use in-memory state if localStorage is blocked
+      }
+    }
+
+    function statusMeta(status) {
+      switch (status) {
+        case 'ready':
+          return { label: 'Ready', cls: 'bg-accent-sage/15 text-accent-sage' };
+        case 'sent':
+          return { label: 'Sent', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400' };
+        case 'world':
+          return { label: 'World', cls: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400' };
+        default:
+          return { label: 'Draft', cls: 'bg-accent-clay/12 text-accent-clay' };
+      }
+    }
+
+    // ----- Theme Toggle -----
+    function initTheme() {
+      try {
+        const saved = localStorage.getItem(LS_THEME_KEY);
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else if (saved === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    }
+
+    el('theme-toggle').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem(LS_THEME_KEY, isDark ? 'dark' : 'light'); } catch (_) {}
+    });
+
+    // ----- Navigation -----
+    function switchView(name) {
+      viewVault.classList.add('hidden');
+      viewWrite.classList.add('hidden');
+      viewRead.classList.add('hidden');
+      viewWorld.classList.add('hidden');
+
+      if (name === 'vault') { viewVault.classList.remove('hidden'); renderVault(); }
+      if (name === 'write') viewWrite.classList.remove('hidden');
+      if (name === 'read') viewRead.classList.remove('hidden');
+      if (name === 'world') { viewWorld.classList.remove('hidden'); renderWorld(); }
+
+      updateNavHighlight(name);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateNavHighlight(active) {
+      const navVault = el('nav-vault');
+      const navWorld = el('nav-world');
+      const activeCls = ['bg-paper-card', 'dark:bg-paper-darkCard', 'border', 'border-paper-line', 'dark:border-paper-darkLine', 'shadow-sm', 'text-paper-ink', 'dark:text-paper-darkInk'];
+      const idleCls = ['text-paper-muted', 'dark:text-paper-darkMuted', 'hover:text-paper-ink', 'dark:hover:text-paper-darkInk', 'hover:bg-black/5', 'dark:hover:bg-white/5'];
+
+      navVault.classList.remove(...activeCls, ...idleCls);
+      navWorld.classList.remove(...activeCls, ...idleCls);
+
+      if (active === 'world') {
+        navWorld.classList.add(...activeCls);
+        navVault.classList.add(...idleCls);
+      } else {
+        navVault.classList.add(...activeCls);
+        navWorld.classList.add(...idleCls);
+      }
+    }
+
+    function updateFilterUI() {
+      const activeCls = ['bg-paper-card', 'dark:bg-paper-darkCard', 'shadow-sm', 'text-paper-ink', 'dark:text-paper-darkInk'];
+      const idleCls = ['text-paper-muted', 'dark:text-paper-darkMuted', 'hover:text-paper-ink', 'dark:hover:text-paper-darkInk'];
+      filterBtns.forEach((btn) => {
+        btn.classList.remove(...activeCls, ...idleCls);
+        if (btn.dataset.filter === state.filter) btn.classList.add(...activeCls);
+        else btn.classList.add(...idleCls);
+      });
+    }
+
+    // ----- Render Vault -----
+    function renderVault() {
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.letters
+        .filter((l) => {
+          const st = l.status || 'draft';
+          if (state.filter !== 'all' && st !== state.filter) return false;
+          if (q) {
+            const hay = `${l.recipient || ''} ${l.title || ''} ${l.body || ''}`.toLowerCase();
+            return hay.includes(q);
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+
+      lettersGrid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        lettersGrid.classList.add('hidden');
+        vaultEmpty.classList.remove('hidden');
+        return;
+      }
+
+      lettersGrid.classList.remove('hidden');
+      vaultEmpty.classList.add('hidden');
+
+      filtered.forEach((letter) => {
+        const meta = statusMeta(letter.status || 'draft');
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'group text-left bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-2xl p-5 shadow-envelope hover:border-accent-clay/50 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between min-h-[210px]';
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-medium ${meta.cls}">${meta.label}</span>
+              <span class="text-[11px] text-paper-muted dark:text-paper-darkMuted">${formatDate(letter.createdAt)}</span>
+            </div>
+            <h3 class="font-display text-xl mb-1 group-hover:text-accent-clay transition-colors line-clamp-1">
+              To <span class="italic">${escapeHtml(letter.recipient || 'Someone')}</span>
+            </h3>
+            ${letter.title ? `<div class="text-xs italic text-paper-muted dark:text-paper-darkMuted mb-2 line-clamp-1">${escapeHtml(letter.title)}</div>` : ''}
+            <p class="font-serif text-sm text-paper-muted dark:text-paper-darkMuted leading-relaxed line-clamp-3">${escapeHtml(letter.body || '')}</p>
+          </div>
+          <div class="flex items-center justify-end pt-4 mt-4 border-t border-paper-line/60 dark:border-paper-darkLine/60 text-[11px]">
+            <span class="text-paper-muted dark:text-paper-darkMuted group-hover:text-accent-clay group-hover:translate-x-0.5 transition-all">Open →</span>
+          </div>
+        `;
+        card.addEventListener('click', () => openLetter(letter.id));
+        lettersGrid.appendChild(card);
+      });
+    }
+
+    // ----- Render Shared World Feed -----
+    function renderWorld() {
+      const merged = [...state.worldLetters].sort(
+        (a, b) => new Date(b.releasedAt || b.createdAt || 0) - new Date(a.releasedAt || a.createdAt || 0)
+      );
+
+      worldGrid.innerHTML = '';
+
+      merged.forEach((item) => {
+        const card = document.createElement('article');
+        card.className = 'letter-crease bg-paper-card dark:bg-paper-darkCard border border-paper-line dark:border-paper-darkLine rounded-2xl p-6 shadow-paper dark:shadow-paper-dark flex flex-col justify-between gap-4';
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">Anonymous</span>
+              <span class="text-[11px] text-paper-muted dark:text-paper-darkMuted">${formatDate(item.releasedAt || item.createdAt)}</span>
+            </div>
+            ${item.title ? `<h3 class="font-display text-xl mb-2">${escapeHtml(item.title)}</h3>` : ''}
+            <p class="font-serif text-sm sm:text-base leading-relaxed whitespace-pre-wrap text-paper-ink/90 dark:text-paper-darkInk/90">${escapeHtml(item.body || '')}</p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-paper-line/60 dark:border-paper-darkLine/60">
+            <span class="text-[11px] italic text-paper-muted dark:text-paper-darkMuted">Released to the world</span>
+            <button type="button" class="copy-world-btn px-3 py-1.5 text-xs font-medium rounded-lg border border-paper-line dark:border-paper-darkLine hover:bg-black/5 dark:hover:bg-white/5 transition">
+              Copy &amp; Share
+            </button>
+          </div>
+        `;
+
+        card.querySelector('.copy-world-btn').addEventListener('click', () => {
+          const text = item.title ? `${item.title}\n\n${item.body}` : item.body;
+          copyTextToClipboard(text);
+          showToast('Copied to clipboard to share', 'success');
+        });
+        worldGrid.appendChild(card);
+      });
+    }
+
+    // ----- Open Reader View -----
+    function openLetter(id) {
+      const letter = state.letters.find((l) => l.id === id);
+      if (!letter) return;
+      state.currentLetterId = id;
+
+      const meta = statusMeta(letter.status || 'draft');
+      readStatusBadge.textContent = meta.label;
+      readStatusBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] uppercase tracking-wider font-medium ${meta.cls}`;
+
+      readRecipient.textContent = letter.recipient || 'Someone';
+      if (letter.title && letter.title.trim()) {
+        readTitle.textContent = letter.title.trim();
+        readTitle.classList.remove('hidden');
+      } else {
+        readTitle.classList.add('hidden');
+      }
+
+      readDate.textContent = `Saved ${formatDate(letter.createdAt)}`;
+      if (letter.status === 'world' && letter.releasedAt) {
+        readSubdate.textContent = `Released ${formatDate(letter.releasedAt)}`;
+        readSubdate.className = 'text-indigo-600 dark:text-indigo-400 font-medium';
+        readSubdate.classList.remove('hidden');
+      } else if (letter.status === 'sent' && letter.sentAt) {
+        readSubdate.textContent = `Sent ${formatDate(letter.sentAt)}`;
+        readSubdate.className = 'text-accent-sage font-medium';
+        readSubdate.classList.remove('hidden');
+      } else {
+        readSubdate.classList.add('hidden');
+      }
+
+      readBody.textContent = letter.body || '';
+
+      if (letter.revisitNote && letter.revisitNote.trim()) {
+        readRevisit.textContent = letter.revisitNote.trim();
+        readRevisitWrap.classList.remove('hidden');
+      } else {
+        readRevisitWrap.classList.add('hidden');
+      }
+
+      switchView('read');
+    }
+
+    // ----- Open Write / Edit View -----
+    function updateWordCount() {
+      const words = (inputBody.value || '').trim().split(/\s+/).filter(Boolean).length;
+      wordCount.textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
+    }
+
+    function openWrite(letter = null) {
+      if (letter) {
+        writeModeLabel.textContent = 'Editing Letter';
+        inputId.value = letter.id;
+        inputRecipient.value = letter.recipient || '';
+        inputTitle.value = letter.title || '';
+        inputBody.value = letter.body || '';
+        inputRevisit.value = letter.revisitNote || '';
+      } else {
+        writeModeLabel.textContent = 'New Letter';
+        letterForm.reset();
+        inputId.value = '';
+      }
+      updateWordCount();
+      switchView('write');
+      setTimeout(() => inputRecipient.focus(), 80);
+    }
+
+    inputBody.addEventListener('input', updateWordCount);
+
+    // ----- Save Letter (Draft or Ready) -----
+    async function saveLetter(targetStatus = null) {
+      if (!inputRecipient.value.trim() || !inputBody.value.trim()) {
+        showToast('Please enter a recipient and your letter.', 'error');
+        return;
+      }
+
+      const id = inputId.value.trim();
+      const now = new Date().toISOString();
+      const existing = id ? state.letters.find((l) => l.id === id) : null;
+      const status = targetStatus || (existing ? existing.status : 'draft');
+
+      const data = {
+        recipient: inputRecipient.value.trim(),
+        title: inputTitle.value.trim(),
+        body: inputBody.value.trim(),
+        revisitNote: inputRevisit.value.trim(),
+        status,
+        updatedAt: now
+      };
+
+      try {
+        if (state.usingFirebase && state.db && state.user) {
+          const colRef = collection(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'letters');
+          if (id) {
+            await updateDoc(doc(colRef, id), data);
+            showToast(targetStatus === 'ready' ? 'Marked as ready' : 'Letter updated', 'success');
+          } else {
+            data.createdAt = now;
+            await addDoc(colRef, data);
+            showToast(targetStatus === 'ready' ? 'Saved & marked ready' : 'Saved to your vault', 'success');
+          }
+        } else {
+          if (id && existing) {
+            Object.assign(existing, data);
+            showToast(targetStatus === 'ready' ? 'Marked as ready' : 'Letter updated', 'success');
+          } else {
+            state.letters.unshift({ id: 'local-' + Date.now(), createdAt: now, ...data });
+            showToast(targetStatus === 'ready' ? 'Saved & marked ready' : 'Saved to your vault', 'success');
+          }
+          saveLocalFallback();
+          renderVault();
+        }
+        switchView('vault');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not save letter. Please try again.', 'error');
+      }
+    }
+
+    letterForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveLetter(null);
+    });
+
+    el('btn-mark-ready').addEventListener('click', () => {
+      saveLetter('ready');
+    });
+
+    // ----- Delete Letter -----
+    function openDeleteModal() {
+      deleteModal.classList.remove('hidden');
+      deleteModal.classList.add('flex');
+    }
+    function closeDeleteModal() {
+      deleteModal.classList.add('hidden');
+      deleteModal.classList.remove('flex');
+    }
+
+    el('read-delete-btn').addEventListener('click', openDeleteModal);
+    el('delete-cancel').addEventListener('click', closeDeleteModal);
+    deleteModal.addEventListener('click', (e) => { if (e.target === deleteModal) closeDeleteModal(); });
+
+    el('delete-confirm').addEventListener('click', async () => {
+      const id = state.currentLetterId;
+      if (!id) return;
+      try {
+        if (state.usingFirebase && state.db && state.user) {
+          const ref = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'letters', id);
+          await deleteDoc(ref);
+        } else {
+          state.letters = state.letters.filter((l) => l.id !== id);
+          saveLocalFallback();
+          renderVault();
+        }
+        closeDeleteModal();
+        showToast('Letter deleted from vault');
+        switchView('vault');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not delete letter.', 'error');
+      }
+    });
+
+    // ----- Send Letter Modal -----
+    function getCurrentLetter() {
+      return state.letters.find((l) => l.id === state.currentLetterId);
+    }
+
+    function formattedLetterText(letter) {
+      const header = letter.title ? `${letter.title}\n\nTo ${letter.recipient},\n\n` : `To ${letter.recipient},\n\n`;
+      return header + (letter.body || '');
+    }
+
+    async function markCurrentAsSent() {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      const sentAt = new Date().toISOString();
+      try {
+        if (state.usingFirebase && state.db && state.user) {
+          const ref = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'letters', letter.id);
+          await updateDoc(ref, { status: 'sent', sentAt, updatedAt: sentAt });
+        } else {
+          letter.status = 'sent';
+          letter.sentAt = sentAt;
+          letter.updatedAt = sentAt;
+          saveLocalFallback();
+          renderVault();
+        }
+        openLetter(letter.id);
+        showToast('Marked as sent — copy kept in your vault', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not update status.', 'error');
+      }
+    }
+
+    function openSendModal() {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      sendModalRecipient.textContent = letter.recipient || 'Someone';
+      sendModal.classList.remove('hidden');
+      sendModal.classList.add('flex');
+    }
+    function closeSendModal() {
+      sendModal.classList.add('hidden');
+      sendModal.classList.remove('flex');
+    }
+
+    el('read-send-btn').addEventListener('click', openSendModal);
+    el('send-modal-close').addEventListener('click', closeSendModal);
+    sendModal.addEventListener('click', (e) => { if (e.target === sendModal) closeSendModal(); });
+
+    el('send-action-copy').addEventListener('click', async () => {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      copyTextToClipboard(formattedLetterText(letter));
+      closeSendModal();
+      await markCurrentAsSent();
+      showToast('Letter copied & marked as sent', 'success');
+    });
+
+    el('send-action-email').addEventListener('click', async () => {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      const subject = encodeURIComponent(letter.title || `A letter for ${letter.recipient}`);
+      const body = encodeURIComponent(letter.body || '');
+      window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
+      closeSendModal();
+      await markCurrentAsSent();
+    });
+
+    el('send-action-whatsapp').addEventListener('click', async () => {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      const text = encodeURIComponent(formattedLetterText(letter));
+      window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener');
+      closeSendModal();
+      await markCurrentAsSent();
+    });
+
+    el('send-action-native').addEventListener('click', async () => {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      const text = formattedLetterText(letter);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: letter.title || `A letter for ${letter.recipient}`,
+            text
+          });
+          closeSendModal();
+          await markCurrentAsSent();
+        } catch (_) {
+          // User dismissed share sheet
+        }
+      } else {
+        copyTextToClipboard(text);
+        closeSendModal();
+        await markCurrentAsSent();
+        showToast('Share sheet unavailable — letter copied & marked as sent', 'success');
+      }
+    });
+
+    el('send-action-mark-only').addEventListener('click', async () => {
+      closeSendModal();
+      await markCurrentAsSent();
+    });
+
+    // ----- Two-Step "Send to the Whole World" Confirmation -----
+    function openWorldModal() {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      closeSendModal();
+      worldStep1.classList.remove('hidden');
+      worldStep2.classList.add('hidden');
+      worldModal.classList.remove('hidden');
+      worldModal.classList.add('flex');
+    }
+
+    function closeWorldModal() {
+      worldModal.classList.add('hidden');
+      worldModal.classList.remove('flex');
+    }
+
+    el('send-action-world').addEventListener('click', openWorldModal);
+    el('read-world-btn').addEventListener('click', openWorldModal);
+    el('world-step1-cancel').addEventListener('click', closeWorldModal);
+    el('world-step2-cancel').addEventListener('click', closeWorldModal);
+    worldModal.addEventListener('click', (e) => { if (e.target === worldModal) closeWorldModal(); });
+
+    el('world-step1-yes').addEventListener('click', () => {
+      worldStep1.classList.add('hidden');
+      worldStep2.classList.remove('hidden');
+    });
+
+    el('world-step2-release').addEventListener('click', async () => {
+      const letter = getCurrentLetter();
+      if (!letter) return;
+      const releasedAt = new Date().toISOString();
+      const publicEntry = {
+        title: letter.title || '',
+        body: letter.body || '',
+        releasedAt
+      };
+      try {
+        if (state.usingFirebase && state.db && state.user) {
+          const pubCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'world_letters');
+          await addDoc(pubCol, publicEntry);
+          const privRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'letters', letter.id);
+          await updateDoc(privRef, { status: 'world', releasedAt, updatedAt: releasedAt });
+        } else {
+          state.worldLetters.unshift({ id: 'world-' + Date.now(), ...publicEntry });
+          letter.status = 'world';
+          letter.releasedAt = releasedAt;
+          letter.updatedAt = releasedAt;
+          saveLocalFallback();
+          renderVault();
+          renderWorld();
+        }
+        closeWorldModal();
+        showToast('Released anonymously to the World feed', 'success');
+        switchView('world');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not release letter. Please try again.', 'error');
+      }
+    });
+
+    // ----- Navigation, Filters & Search Events -----
+    el('nav-brand').addEventListener('click', () => switchView('vault'));
+    el('nav-vault').addEventListener('click', () => switchView('vault'));
+    el('nav-world').addEventListener('click', () => switchView('world'));
+    el('nav-write').addEventListener('click', () => openWrite());
+    el('empty-write-btn').addEventListener('click', () => openWrite());
+    el('write-back-btn').addEventListener('click', () => switchView('vault'));
+    el('write-cancel-btn').addEventListener('click', () => switchView('vault'));
+    el('read-back-btn').addEventListener('click', () => switchView('vault'));
+    el('read-edit-btn').addEventListener('click', () => {
+      const letter = getCurrentLetter();
+      if (letter) openWrite(letter);
+    });
+
+    // Footer links
+    el('footer-nav-vault').addEventListener('click', () => switchView('vault'));
+    el('footer-nav-write').addEventListener('click', () => openWrite());
+    el('footer-nav-world').addEventListener('click', () => switchView('world'));
+    el('footer-back-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+    searchInput.addEventListener('input', (e) => {
+      state.search = e.target.value || '';
+      renderVault();
+    });
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter || 'all';
+        updateFilterUI();
+        renderVault();
+      });
+    });
+
+    // ----- Firebase Auth UI & Google Login -----
+    function updateAuthUI(user) {
+      const isGoogleUser = Boolean(user && !user.isAnonymous);
+      if (isGoogleUser) {
+        googleSignInBtn.classList.add('hidden');
+        userMenuWrap.classList.remove('hidden');
+        const name = user.displayName || (user.email ? user.email.split('@')[0] : 'Account');
+        const initial = encodeURIComponent((name[0] || 'U').toUpperCase());
+        const fallbackAvatar = `https://placehold.co/64x64/9E5A47/FFFFFF?text=${initial}`;
+        userAvatar.src = user.photoURL || fallbackAvatar;
+        userAvatar.onerror = () => { userAvatar.onerror = null; userAvatar.src = fallbackAvatar; };
+        userDisplayName.textContent = name;
+        dropdownUserName.textContent = name;
+        dropdownUserEmail.textContent = user.email || '';
+      } else {
+        userMenuWrap.classList.add('hidden');
+        userDropdown.classList.add('hidden');
+        userMenuBtn.setAttribute('aria-expanded', 'false');
+        googleSignInBtn.classList.remove('hidden');
+      }
+    }
+
+    function toggleUserDropdown(forceClose = false) {
+      const willOpen = forceClose ? false : userDropdown.classList.contains('hidden');
+      if (willOpen) {
+        userDropdown.classList.remove('hidden');
+        userMenuBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        userDropdown.classList.add('hidden');
+        userMenuBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    userMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleUserDropdown();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!userMenuWrap.contains(e.target)) {
+        toggleUserDropdown(true);
+      }
+    });
+
+    googleSignInBtn.addEventListener('click', async () => {
+      if (!state.auth) {
+        showToast('Cloud login is unavailable right now — letters stay saved locally on this device.', 'default');
+        return;
+      }
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        await signInWithPopup(state.auth, provider);
+        showToast('Signed in with Google — vault synced privately', 'success');
+      } catch (err) {
+        console.warn('Google popup sign-in issue:', err?.code || err);
+        if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+          try {
+            showToast('Popup blocked — redirecting to Google sign-in…');
+            await signInWithRedirect(state.auth, provider);
+          } catch (redirectErr) {
+            console.error('Google redirect sign-in failed:', redirectErr);
+            showToast('Could not sign in with Google. Your letters remain saved locally.', 'error');
+          }
+        } else if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
+          showToast('Google sign-in unavailable — continuing locally.', 'default');
+        }
+      }
+    });
+
+    signOutBtn.addEventListener('click', async () => {
+      toggleUserDropdown(true);
+      if (!state.auth) return;
+      try {
+        await signOut(state.auth);
+        state.letters = [];
+        loadLocalFallback();
+        renderVault();
+        showToast('Signed out of Google');
+      } catch (err) {
+        console.error('Sign out error:', err);
+        showToast('Could not sign out. Please try again.', 'error');
+      }
+    });
+
+    // ----- Firebase Subscriptions -----
+    function detachListeners() {
+      if (typeof state.unsubLetters === 'function') { state.unsubLetters(); state.unsubLetters = null; }
+      if (typeof state.unsubWorld === 'function') { state.unsubWorld(); state.unsubWorld = null; }
+    }
+
+    function attachFirestoreListeners(user) {
+      detachListeners();
+      if (!state.db || !user) return;
+
+      const privateCol = collection(state.db, 'artifacts', state.appId, 'users', user.uid, 'letters');
+      state.unsubLetters = onSnapshot(
+        privateCol,
+        (snap) => {
+          state.letters = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderVault();
+        },
+        (err) => {
+          console.error('Vault sync error:', err);
+        }
+      );
+
+      const publicCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'world_letters');
+      state.unsubWorld = onSnapshot(
+        publicCol,
+        (snap) => {
+          const remote = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          state.worldLetters = remote.length > 0 ? [...remote, ...SEEDED_WORLD_LETTERS] : [...SEEDED_WORLD_LETTERS];
+          renderWorld();
+        },
+        (err) => {
+          console.error('World feed sync error:', err);
+        }
+      );
+    }
+
+    // ----- Firebase Init with Graceful Local Fallback -----
+    async function initStorage() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('Firebase config not provided');
+        }
+        const config = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        const app = initializeApp(config);
+        state.db = getFirestore(app);
+        state.auth = getAuth(app);
+
+        onAuthStateChanged(state.auth, (user) => {
+          state.user = user;
+          updateAuthUI(user);
+
+          if (user) {
+            state.usingFirebase = true;
+            syncDot.className = 'w-1.5 h-1.5 rounded-full bg-accent-sage';
+            syncText.textContent = user.isAnonymous
+              ? 'Private cloud vault connected'
+              : `Synced privately as ${user.displayName || user.email || 'Google user'}`;
+            attachFirestoreListeners(user);
+          } else {
+            detachListeners();
+            state.usingFirebase = false;
+            loadLocalFallback();
+            syncDot.className = 'w-1.5 h-1.5 rounded-full bg-accent-clay';
+            syncText.textContent = 'Saved locally on this device';
+            renderVault();
+            renderWorld();
+          }
+        });
+
+        if (!state.auth.currentUser) {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(state.auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(state.auth);
+          }
+        }
+      } catch (_) {
+        // Graceful fallback to localStorage / in-memory
+        detachListeners();
+        state.usingFirebase = false;
+        updateAuthUI(null);
+        loadLocalFallback();
+        syncDot.className = 'w-1.5 h-1.5 rounded-full bg-accent-clay';
+        syncText.textContent = 'Saved locally on this device';
+        renderVault();
+        renderWorld();
+      }
+    }
+
+    // ----- Boot -----
+    initTheme();
+    updateFilterUI();
+    updateNavHighlight('vault');
+    initStorage();
+  </script>
+</body>
+</html>
